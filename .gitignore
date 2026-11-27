@@ -17,3 +17,6 @@ out/
 # Secrets (you'll need this from tomorrow, when DB credentials appear)
 .env
 *.env.local
+
+# Node (editor types for the Dagger TS module; the engine installs its own)
+node_modules/
