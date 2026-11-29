@@ -89,8 +89,18 @@ async function invoke(
 
         case "image": {
           const __parent = rebuildSimpleJobQueue(parentJson)
-          const __result = await __parent.image()
+          const __arg_platform = args["platform"] === undefined || args["platform"] === null ? args["platform"] : args["platform"]
+          const __result = await __parent.image(__arg_platform)
           return await (__result).id()
+        }
+
+        case "publish": {
+          const __parent = rebuildSimpleJobQueue(parentJson)
+          const __arg_tag = args["tag"] === undefined || args["tag"] === null ? args["tag"] : args["tag"]
+          const __arg_username = args["username"] === undefined || args["username"] === null ? args["username"] : args["username"]
+          const __arg_token = args["token"] === undefined || args["token"] === null ? args["token"] : __loadCoreObject(args["token"], "Secret")
+          const __result = await __parent.publish(__arg_tag, __arg_username, __arg_token)
+          return __result
         }
 
         case "smoke": {

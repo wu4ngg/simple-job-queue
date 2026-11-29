@@ -33,7 +33,7 @@ type Entrypoint implements ModuleEntrypoint {
   pub types: [TypeDef!]! {
     [
       typeDef
-        .withObject("SimpleJobQueue", sourceMap: sourceMap("src/index.ts", 8, 14))
+        .withObject("SimpleJobQueue", sourceMap: sourceMap("src/index.ts", 10, 14))
         .withFunction(
           function("app", typeDef.withObject("Service"))
             .withSourceMap(sourceMap("src/index.ts", 72, 3)),
@@ -44,7 +44,15 @@ type Entrypoint implements ModuleEntrypoint {
         )
         .withFunction(
           function("image", typeDef.withObject("Container"))
-            .withSourceMap(sourceMap("src/index.ts", 61, 3)),
+            .withSourceMap(sourceMap("src/index.ts", 61, 3))
+            .withArg("platform", typeDef.withScalar("Platform").withOptional(true), sourceMap: sourceMap("src/index.ts", 61, 9)),
+        )
+        .withFunction(
+          function("publish", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withSourceMap(sourceMap("src/index.ts", 92, 9))
+            .withArg("tag", typeDef.withKind(TypeDefKind.STRING_KIND), sourceMap: sourceMap("src/index.ts", 92, 17))
+            .withArg("username", typeDef.withKind(TypeDefKind.STRING_KIND), sourceMap: sourceMap("src/index.ts", 92, 30))
+            .withArg("token", typeDef.withObject("Secret"), sourceMap: sourceMap("src/index.ts", 92, 48)),
         )
         .withFunction(
           function("smoke", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))

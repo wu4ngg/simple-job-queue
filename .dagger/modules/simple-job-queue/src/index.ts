@@ -1,9 +1,11 @@
-import { dag, Workspace, Directory, Container, object, func, File, Service, check } from "@dagger.io/dagger"
+import { dag, Workspace, Directory, Container, object, func, File, Service, check, Secret, Platform } from "@dagger.io/dagger"
 
 const JDK_IMAGE = "eclipse-temurin:21.0.13_9-jdk-noble"
 const JRE_IMAGE = "eclipse-temurin:21.0.13_9-jre-noble"
 const POSTGRES_IMAGE = "postgres:17.12"
 const CURL_IMAGE = "curlimages/curl:8.23.0"
+const GHCR_REPO = "ghcr.io/wu4ngg/simple-job-queue"
+const PLATFORMS = ["linux/amd64", "linux/arm64"] as Platform[]
 @object()
 export class SimpleJobQueue {
   source: Directory
@@ -56,9 +58,9 @@ export class SimpleJobQueue {
   }
 
   @func()
-  image(): Container {
+  image(platform?: Platform): Container {
     return dag
-      .container()
+      .container({platform: platform})
       .from(JRE_IMAGE)
       .withFile("/app/app.jar", this.build())
       .withUser("10001:10001")
@@ -84,5 +86,16 @@ export class SimpleJobQueue {
       .withServiceBinding("app", this.app())
       .withExec(["curl", "-fsS", "http://app:8080/"])
       .sync()
+  }
+
+  @func()
+  async publish(tag: string, username: string, token: Secret): Promise<string> {
+    if (!/^[0-9a-f]{7,40}$/.test(tag)) {
+      throw new Error(`tag must be a commit SHA (7–40 hex chars), got: ${tag}`)
+    }
+    const variants = PLATFORMS.map((pl) => this.image(pl))
+    return await dag.container()
+      .withRegistryAuth("ghcr.io", username, token)
+      .publish(`${GHCR_REPO}:${tag}`, {platformVariants: variants})
   }
 }
