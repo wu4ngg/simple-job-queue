@@ -75,10 +75,28 @@ async function invoke(
           return await serializeSimpleJobQueue(__result)
         }
 
+        case "app": {
+          const __parent = rebuildSimpleJobQueue(parentJson)
+          const __result = await __parent.app()
+          return await (__result).id()
+        }
+
         case "build": {
           const __parent = rebuildSimpleJobQueue(parentJson)
           const __result = await __parent.build()
           return await (__result).id()
+        }
+
+        case "image": {
+          const __parent = rebuildSimpleJobQueue(parentJson)
+          const __result = await __parent.image()
+          return await (__result).id()
+        }
+
+        case "smoke": {
+          const __parent = rebuildSimpleJobQueue(parentJson)
+          const __result = await __parent.smoke()
+          return __result
         }
 
         case "test": {

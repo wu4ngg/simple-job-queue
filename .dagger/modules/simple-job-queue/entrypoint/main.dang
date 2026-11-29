@@ -33,19 +33,32 @@ type Entrypoint implements ModuleEntrypoint {
   pub types: [TypeDef!]! {
     [
       typeDef
-        .withObject("SimpleJobQueue", sourceMap: sourceMap("src/index.ts", 7, 14))
+        .withObject("SimpleJobQueue", sourceMap: sourceMap("src/index.ts", 8, 14))
+        .withFunction(
+          function("app", typeDef.withObject("Service"))
+            .withSourceMap(sourceMap("src/index.ts", 72, 3)),
+        )
         .withFunction(
           function("build", typeDef.withObject("File"))
-            .withSourceMap(sourceMap("src/index.ts", 47, 3)),
+            .withSourceMap(sourceMap("src/index.ts", 54, 3)),
+        )
+        .withFunction(
+          function("image", typeDef.withObject("Container"))
+            .withSourceMap(sourceMap("src/index.ts", 61, 3)),
+        )
+        .withFunction(
+          function("smoke", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
+            .withSourceMap(sourceMap("src/index.ts", 83, 9))
+            .withCheck,
         )
         .withFunction(
           function("test", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
-            .withSourceMap(sourceMap("src/index.ts", 40, 9))
+            .withSourceMap(sourceMap("src/index.ts", 43, 9))
             .withCheck,
         )
         .withConstructor(
           function("", typeDef.withObject("SimpleJobQueue"))
-            .withArg("ws", typeDef.withObject("Workspace"), sourceMap: sourceMap("src/index.ts", 13, 5)),
+            .withArg("ws", typeDef.withObject("Workspace"), sourceMap: sourceMap("src/index.ts", 14, 5)),
         ),
     ]
   }
