@@ -1,4 +1,4 @@
-import { dag, Workspace, Directory, Container, object, func, File, Service, check, Secret, Platform } from "@dagger.io/dagger"
+import { dag, Workspace, Directory, Container, object, func, File, Service, check, Secret, Platform, CacheSharingMode } from "@dagger.io/dagger"
 
 const JDK_IMAGE = "eclipse-temurin:21.0.13_9-jdk-noble"
 const JRE_IMAGE = "eclipse-temurin:21.0.13_9-jre-noble"
@@ -22,7 +22,7 @@ export class SimpleJobQueue {
     return dag
       .container()
       .from(JDK_IMAGE)
-      .withMountedCache("/root/.gradle", dag.cacheVolume("gradle-home"))
+      .withMountedCache("/root/.gradle", dag.cacheVolume("gradle-home"), { sharing: CacheSharingMode.Locked })
       .withDirectory("/src", this.source)
       .withWorkdir("/src")
   }
