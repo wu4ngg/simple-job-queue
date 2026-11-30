@@ -23,6 +23,7 @@ class DeliveryWorker(
     private val endpoints: EndpointRepository,
     private val client: HttpClient,
     private val instanceId: String,
+    private val heartbeat: Heartbeat,
 ) {
     private val log = LoggerFactory.getLogger(DeliveryWorker::class.java)
     private fun warnIfLost(applied: Boolean, delivery: Delivery) {
@@ -70,6 +71,7 @@ class DeliveryWorker(
         var willDelay: Boolean
         try {
             while (currentCoroutineContext().isActive) {
+                heartbeat.beat()
                 try {
                     val process = processNext()
                     if (!process) {

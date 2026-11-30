@@ -6,12 +6,27 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.application.log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeoutOrNull
 import org.flywaydb.core.Flyway
+import java.sql.SQLException
 import javax.sql.DataSource
+import kotlin.time.Duration.Companion.milliseconds
 
 fun migrate(ds: DataSource) {
     Flyway.configure().dataSource(ds).load().migrate()
 }
+
+suspend fun DataSource.isReachable(): Boolean = withTimeoutOrNull(800.milliseconds){
+    runInterruptible(Dispatchers.IO) {
+        return@runInterruptible try {
+            connection.use { conn -> conn.isValid(1) }
+        } catch(_: SQLException) {
+            false
+        }
+    }
+}  ?: false
 
 fun Application.configureDatabase(): DataSource {
     val db = environment.config.config("database")

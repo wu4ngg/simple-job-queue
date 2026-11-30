@@ -17,17 +17,35 @@ class ServerTest {
 
     @Test
     fun `root returns 200`() = testApplication {
-        // overrides db config with TestDatabase to build without a local db
+        // overrides db config with TestDatabase to build without a local db and app role to all
         environment {
             config = ApplicationConfig("application.conf").mergeWith(
         MapApplicationConfig(
                     "database.url" to TestDatabase.dbUrl,
                     "database.user" to TestDatabase.dbUsername,
                     "database.password" to TestDatabase.dbPassword,
+                    "app.role" to "all",
                 )
             )
         }
         assertEquals(HttpStatusCode.OK, client.get("/").status)
+
     }
 
+    @Test
+    fun `health routes return 200`() = testApplication {
+        // overrides db config with TestDatabase to build without a local db and app role to all
+        environment {
+            config = ApplicationConfig("application.conf").mergeWith(
+                MapApplicationConfig(
+                    "database.url" to TestDatabase.dbUrl,
+                    "database.user" to TestDatabase.dbUsername,
+                    "database.password" to TestDatabase.dbPassword,
+                    "app.role" to "all",
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.OK, client.get("/healthz").status)
+        assertEquals(HttpStatusCode.OK, client.get("/readyz").status)
+    }
 }
