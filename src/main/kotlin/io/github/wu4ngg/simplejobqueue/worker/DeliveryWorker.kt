@@ -27,18 +27,14 @@ class DeliveryWorker(
     private val log = LoggerFactory.getLogger(DeliveryWorker::class.java)
     private fun warnIfLost(applied: Boolean, delivery: Delivery) {
         if (!applied) log.warn(
-            "worker --> lost lease: instance ${
-                instanceId.take(
-                    8
-                )
-            }, delivery ${delivery.id}, attempt ${delivery.attempts}"
+            "worker --> lost lease: instance $instanceId, delivery ${delivery.id}, attempt ${delivery.attempts}"
         )
     }
 
     suspend fun processNext(): Boolean {
         val claim = queue.claimNext() ?: return false
         val delivery = claim.delivery
-        log.info("worker ${instanceId.take(8)} --> claiming ${delivery.endpointId}: (id: ${delivery.id}, attempt #${delivery.attempts})")
+        log.info("worker $instanceId --> claiming ${delivery.endpointId}: (id: ${delivery.id}, attempt #${delivery.attempts})")
         val endpoint = endpoints.get(delivery.endpointId)
         if (endpoint == null) {
             val res = queue.markFailed(claim, "Endpoint not found")
@@ -70,7 +66,7 @@ class DeliveryWorker(
     }
 
     suspend fun run(idleDelay: Duration) {
-        log.info("Starting worker ${instanceId.take(8)}")
+        log.info("Starting worker $instanceId")
         var willDelay: Boolean
         try {
             while (currentCoroutineContext().isActive) {
@@ -79,7 +75,7 @@ class DeliveryWorker(
                     if (!process) {
                         val rows = queue.reapExpired()
                         if (rows > 0) {
-                            log.warn("worker ${instanceId.take(8)} --> Reaping $rows inflight deliveries.")
+                            log.warn("worker $instanceId --> Reaping $rows inflight deliveries.")
                         }
                     }
                     willDelay = !process
@@ -94,7 +90,7 @@ class DeliveryWorker(
                 }
             }
         } finally {
-            log.info("Ending worker ${instanceId.take(8)}")
+            log.info("Ending worker $instanceId")
         }
 
     }
