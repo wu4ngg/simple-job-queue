@@ -17,6 +17,8 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      image: ${{steps.publish.outputs.image}}
     permissions:
       contents: read
       packages: write
@@ -32,7 +34,82 @@ jobs:
       - name: Check
         run: dagger check --generated
       - name: Publish
+        id: publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: dagger api call simple-job-queue publish --tag=${{github.sha}} --username=${{github.actor}} --token=env://GITHUB_TOKEN
+        run: |
+          ref=$(dagger api call simple-job-queue publish --tag="$GITHUB_SHA" --username="$GITHUB_ACTOR" --token=env://GITHUB_TOKEN)
+          echo "image=$ref" >> "$GITHUB_OUTPUT"
+  bump:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.ci.outputs.image != ''
+    steps:
+      - name: Skip if master moved on
+        id: guard
+        run: |
+          head=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/master | cut -f1)
+          if [ -z "$head" ]; then
+            echo "could not read the app master head" >&2
+            exit 1
+          fi
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "master moved on to $head, a newer run will bump; skipping $GITHUB_SHA"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          repository: 'wu4ngg/simple-job-queue-deploy'
+          ssh-key: ${{ secrets.DEPLOY_REPO_SSH_KEY }}
+      - name: Check kustomize version
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          kustomize version
+      - name: Bump, commit and push to deploy repo
+        if: steps.guard.outputs.skip != 'true'
+        working-directory: overlays/dev
+        env:
+          IMAGE: ${{ needs.ci.outputs.image }}
+        run: |
+          if [[ ! "$IMAGE" =~ ^ghcr\.io/wu4ngg/simple-job-queue:${GITHUB_SHA}@sha256:[0-9a-f]{64}$ ]]; then
+            echo "unexpected image ref: '$IMAGE'" >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          bump() {
+            kustomize edit set image "ghcr.io/wu4ngg/simple-job-queue=$IMAGE"
+            if git diff --quiet; then
+              echo "overlays/dev already runs $IMAGE, nothing to bump"
+              exit 0
+            fi
+            git add kustomization.yaml
+            git commit \
+              -m "chore: bump dev image to ${GITHUB_SHA::7}" \
+              -m "app commit: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA" \
+              -m "ci run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          }
+
+          bump
+          for attempt in 1 2 3; do
+            if git push origin HEAD:master; then
+              exit 0
+            fi
+            echo "push rejected (attempt $attempt), redoing the bump on the latest master" >&2
+            sleep $((attempt * 5))
+            git fetch origin master
+            git reset --hard FETCH_HEAD
+            bump
+          done
+          echo "push failed after 3 attempts" >&2
+          exit 1
+    concurrency: { group: deploy-dev, cancel-in-progress: false }
+
+
