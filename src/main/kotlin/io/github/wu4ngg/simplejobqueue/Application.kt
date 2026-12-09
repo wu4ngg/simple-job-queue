@@ -13,11 +13,18 @@ import io.github.wu4ngg.simplejobqueue.routes.deliveryRoutes
 import io.github.wu4ngg.simplejobqueue.routes.healthRoutes
 import io.github.wu4ngg.simplejobqueue.worker.DeliveryWorker
 import io.github.wu4ngg.simplejobqueue.worker.Heartbeat
+import io.github.wu4ngg.simplejobqueue.worker.QueueDepthMetrics
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.*
 import io.ktor.server.application.*
+import io.ktor.server.metrics.micrometer.MicrometerMetrics
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import io.micrometer.core.instrument.distribution.DistributionStatisticConfig
+import io.micrometer.prometheusmetrics.PrometheusConfig
+import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.util.UUID
@@ -25,6 +32,16 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 fun Application.module() {
+    val micrometerRegistry = PrometheusMeterRegistry(
+        PrometheusConfig.DEFAULT
+    )
+    install(MicrometerMetrics) {
+        registry = micrometerRegistry
+        distributionStatisticConfig = DistributionStatisticConfig
+            .Builder()
+            .percentilesHistogram(true)
+            .build()
+    }
     val role = AppRole.parse(environment.config.property("app.role").getString())
     val instanceId =
         environment.config.propertyOrNull("app.instanceId")?.getString() ?: UUID.randomUUID().toString().take(8)
@@ -62,7 +79,10 @@ fun Application.module() {
                 client = client,
                 instanceId = instanceId,
                 heartbeat = heartbeat,
+                registry = micrometerRegistry
             )
+            val depthMetric = QueueDepthMetrics(queue = queue, registry = micrometerRegistry)
+            launch { depthMetric.run(15.seconds) }
             launch { worker.run(500.milliseconds) }
         }
     }
@@ -75,5 +95,8 @@ fun Application.module() {
     }
     routing {
         healthRoutes(isAlive, isReady)
+        get("/metrics") {
+            call.respondText(micrometerRegistry.scrape())
+        }
     }
 }

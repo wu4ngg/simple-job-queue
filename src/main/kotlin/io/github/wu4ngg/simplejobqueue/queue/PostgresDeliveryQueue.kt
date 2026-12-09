@@ -6,6 +6,7 @@ import io.github.wu4ngg.simplejobqueue.models.Claim
 import io.github.wu4ngg.simplejobqueue.models.Delivery
 import io.github.wu4ngg.simplejobqueue.models.DeliveryStatus
 import io.github.wu4ngg.simplejobqueue.models.MAX_ATTEMPTS
+import io.github.wu4ngg.simplejobqueue.models.QueueDepth
 import io.github.wu4ngg.simplejobqueue.models.toCode
 import java.sql.ResultSet
 import java.sql.SQLException
@@ -193,6 +194,26 @@ class PostgresDeliveryQueue(private val ds: DataSource, private val lease: Durat
                 }
                 ps.executeQuery().use { rs ->
                     buildList { while (rs.next()) add(rs.toDelivery()) }
+                }
+            }
+        }
+    }
+
+    override suspend fun depth(): QueueDepth {
+        val sql = """
+            SELECT
+                (SELECT count(*) FROM deliveries WHERE status = '${DeliveryStatus.IN_FLIGHT.toCode()}') as inflight,
+                (SELECT count(*) FROM deliveries WHERE status = '${DeliveryStatus.PENDING.toCode()}') as pending
+        """.trimIndent()
+        return ds.withConnection { conn ->
+            conn.prepareStatement(sql).use { ps ->
+                ps.executeQuery().use { rs ->
+                    check(rs.next()) {
+                        "SELECT returns no row"
+                    }
+                    val inFlightCount = rs.getLong("inflight")
+                    val pendingCount = rs.getLong("pending")
+                    QueueDepth(pendingCount, inFlightCount)
                 }
             }
         }

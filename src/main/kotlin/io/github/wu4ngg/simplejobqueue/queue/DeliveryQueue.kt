@@ -3,6 +3,7 @@ package io.github.wu4ngg.simplejobqueue.queue
 import io.github.wu4ngg.simplejobqueue.models.Claim
 import io.github.wu4ngg.simplejobqueue.models.Delivery
 import io.github.wu4ngg.simplejobqueue.models.DeliveryStatus
+import io.github.wu4ngg.simplejobqueue.models.QueueDepth
 
 interface DeliveryQueue {
     suspend fun enqueue(endpointId: String, payload: String): Delivery
@@ -36,4 +37,6 @@ interface DeliveryQueue {
      * @param status only returns deliveries in this status. `null` returns all
      */
     suspend fun list(status: DeliveryStatus? = null): List<Delivery>
+
+    suspend fun depth(): QueueDepth
 }

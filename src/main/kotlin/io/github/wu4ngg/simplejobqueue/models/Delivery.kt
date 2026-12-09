@@ -4,6 +4,15 @@ import java.time.Instant
 import java.util.UUID
 
 const val MAX_ATTEMPTS = 5
+fun decideFailedOutcome(attempts: Int): String {
+    return if (attempts >= MAX_ATTEMPTS) {
+        "dead"
+    } else {
+        "failed"
+    }
+}
+
+data class QueueDepth(val pending: Long, val inflight: Long)
 
 enum class DeliveryStatus {
 

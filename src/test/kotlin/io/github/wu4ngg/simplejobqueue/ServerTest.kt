@@ -48,4 +48,19 @@ class ServerTest {
         assertEquals(HttpStatusCode.OK, client.get("/healthz").status)
         assertEquals(HttpStatusCode.OK, client.get("/readyz").status)
     }
+
+    @Test
+    fun `metric routes return 200`() = testApplication {
+        environment {
+            config = ApplicationConfig("application.conf").mergeWith(
+                MapApplicationConfig(
+                    "database.url" to TestDatabase.dbUrl,
+                    "database.user" to TestDatabase.dbUsername,
+                    "database.password" to TestDatabase.dbPassword,
+                    "app.role" to "all",
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.OK, client.get("/metrics").status)
+    }
 }

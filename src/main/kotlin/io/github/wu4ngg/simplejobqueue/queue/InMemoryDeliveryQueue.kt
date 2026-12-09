@@ -4,16 +4,19 @@ import io.github.wu4ngg.simplejobqueue.models.Claim
 import io.github.wu4ngg.simplejobqueue.models.Delivery
 import io.github.wu4ngg.simplejobqueue.models.DeliveryStatus
 import io.github.wu4ngg.simplejobqueue.models.MAX_ATTEMPTS
+import io.github.wu4ngg.simplejobqueue.models.QueueDepth
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
-private data class Lease (
+
+private data class Lease(
     val token: UUID,
     val expiresAt: Instant,
 )
+
 class InMemoryDeliveryQueue(private val clock: Clock = Clock.systemUTC(), private val lease: Duration) : DeliveryQueue {
     private val deliveries = mutableMapOf<String, Delivery>()
     private val leases = mutableMapOf<String, Lease>()
@@ -92,11 +95,11 @@ class InMemoryDeliveryQueue(private val clock: Clock = Clock.systemUTC(), privat
         val expired = deliveries.values.filter {
             val lease = leases[it.id]
             it.status == DeliveryStatus.IN_FLIGHT &&
-                         lease != null &&
-                         lease.expiresAt <= Instant.now(clock)
+                    lease != null &&
+                    lease.expiresAt <= Instant.now(clock)
         }
         val newDeliveries = expired.map {
-            val status = if(it.attempts >= MAX_ATTEMPTS) DeliveryStatus.DEAD else DeliveryStatus.PENDING
+            val status = if (it.attempts >= MAX_ATTEMPTS) DeliveryStatus.DEAD else DeliveryStatus.PENDING
             it.copy(status = status, lastError = "lease expired")
         }
         for (delivery in newDeliveries) {
@@ -119,5 +122,18 @@ class InMemoryDeliveryQueue(private val clock: Clock = Clock.systemUTC(), privat
             .filter { status == null || it.status == status }
             .sortedWith(compareByDescending<Delivery> { it.createdAt }.thenByDescending { it.id })
 
+    }
+
+    override suspend fun depth(): QueueDepth = mutex.withLock {
+        val inFlightCount = deliveries.values.filter {
+            it.status == DeliveryStatus.IN_FLIGHT
+        }.size.toLong()
+        val pendingCount = deliveries.values.filter {
+            it.status == DeliveryStatus.PENDING
+        }.size.toLong()
+        return QueueDepth(
+            pending = pendingCount,
+            inflight = inFlightCount
+        )
     }
 }

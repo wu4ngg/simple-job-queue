@@ -3,6 +3,7 @@ package io.github.wu4ngg.simplejobqueue.queue
 import io.github.wu4ngg.simplejobqueue.models.Claim
 import io.github.wu4ngg.simplejobqueue.models.DeliveryStatus
 import io.github.wu4ngg.simplejobqueue.models.MAX_ATTEMPTS
+import io.github.wu4ngg.simplejobqueue.models.QueueDepth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -303,5 +304,18 @@ abstract class DeliveryQueueContract {
         val markFail2 = queue.markFailed(claimed1, "FAILED")
         assertTrue(markFail1)
         assertFalse(markFail2)
+    }
+
+    @Test
+    fun `depth counts pending and inflight`(): Unit = runBlocking {
+        val endpoint = createEndpoint()
+        assertEquals(QueueDepth(0, 0), queue.depth())
+        queue.enqueue(endpoint, """{"n": "0"}""")
+        queue.enqueue(endpoint, """{"n": "1"}""")
+        queue.enqueue(endpoint, """{"n": "2"}""")
+        val claim = queue.claimNext()
+        assertNotNull(claim)
+        val depth = queue.depth()
+        assertEquals(QueueDepth(2, 1), depth)
     }
 }

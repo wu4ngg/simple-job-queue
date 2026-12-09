@@ -21,14 +21,15 @@ dependencies {
     implementation(ktorLibs.server.core)
     implementation(ktorLibs.server.netty)
     implementation(ktorLibs.server.statusPages)
+    implementation(ktorLibs.server.metrics.micrometer)
     implementation(libs.logback.classic)
     implementation(ktorLibs.client.core)
     implementation(ktorLibs.client.cio)
     implementation(libs.hikari)
     implementation(libs.flyway.core)
     implementation(libs.flyway.postgresql)
+    implementation(libs.prometheus)
     runtimeOnly(libs.postgresql)
-
 
     testImplementation(kotlin("test"))
     testImplementation(ktorLibs.server.testHost)
