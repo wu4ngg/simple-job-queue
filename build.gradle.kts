@@ -37,4 +37,5 @@ dependencies {
 }
 tasks.test {
     useJUnitPlatform()
+    systemProperty("user.timezone", "UTC")
 }
