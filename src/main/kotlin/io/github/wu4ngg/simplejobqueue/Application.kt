@@ -89,8 +89,10 @@ fun Application.module() {
     if (role.servesReceiver) {
         val failRate = environment.config.property("testReceiver.flakyReceiverFailureRate")
             .getString().toDouble()
+        val delayMillis = environment.config.property("testReceiver.delayMillis").getString().toLong()
+
         routing {
-            testReceiver(failRate)
+            testReceiver(failRate, delayDuration = delayMillis.milliseconds)
         }
     }
     routing {
