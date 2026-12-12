@@ -42,10 +42,6 @@ class DeliveryWorker(
         }
     }
 
-    private fun recordReaped(rows: Double) {
-        registry.counter("sjq.lease.reaped").increment(rows)
-    }
-
     /**
      * Increases sjq.delivery.attempt's outcome by 1
      * An outcome can be "failed", "succeeded", "dead", "lost_lease"
@@ -111,13 +107,6 @@ class DeliveryWorker(
                 heartbeat.beat()
                 try {
                     val process = processNext()
-                    if (!process) {
-                        val rows = queue.reapExpired()
-                        recordReaped(rows.toDouble())
-                        if (rows > 0) {
-                            log.warn("worker $instanceId --> Reaping $rows inflight deliveries.")
-                        }
-                    }
                     willDelay = !process
                 } catch (ex: CancellationException) {
                     throw ex

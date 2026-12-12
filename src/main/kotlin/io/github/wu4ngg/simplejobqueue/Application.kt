@@ -13,6 +13,7 @@ import io.github.wu4ngg.simplejobqueue.routes.deliveryRoutes
 import io.github.wu4ngg.simplejobqueue.routes.healthRoutes
 import io.github.wu4ngg.simplejobqueue.worker.DeliveryWorker
 import io.github.wu4ngg.simplejobqueue.worker.Heartbeat
+import io.github.wu4ngg.simplejobqueue.worker.LeaseReaper
 import io.github.wu4ngg.simplejobqueue.worker.QueueDepthMetrics
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
@@ -82,8 +83,10 @@ fun Application.module() {
                 registry = micrometerRegistry
             )
             val depthMetric = QueueDepthMetrics(queue = queue, registry = micrometerRegistry)
+            val reaper = LeaseReaper(queue = queue, registry = micrometerRegistry, instanceId = instanceId)
             launch { depthMetric.run(15.seconds) }
             launch { worker.run(500.milliseconds) }
+            launch { reaper.run(15.seconds) }
         }
     }
     if (role.servesReceiver) {
