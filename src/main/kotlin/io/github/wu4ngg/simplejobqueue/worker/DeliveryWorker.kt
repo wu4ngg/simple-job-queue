@@ -20,6 +20,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.slf4j.LoggerFactory
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
 
 class DeliveryWorker(
@@ -31,6 +32,12 @@ class DeliveryWorker(
     private val registry: MeterRegistry
 ) {
     private val log = LoggerFactory.getLogger(DeliveryWorker::class.java)
+    private val stopRequested = AtomicBoolean(false)
+    
+    fun requestStop() {
+        stopRequested.set(true)
+    }
+
     private fun recordOutcome(applied: Boolean, delivery: Delivery, appliedOutcome: String) {
         if (!applied) {
             log.warn(
@@ -103,7 +110,7 @@ class DeliveryWorker(
         log.info("Starting worker $instanceId")
         var willDelay: Boolean
         try {
-            while (currentCoroutineContext().isActive) {
+            while (currentCoroutineContext().isActive && !stopRequested.get()) {
                 heartbeat.beat()
                 try {
                     val process = processNext()
@@ -114,7 +121,7 @@ class DeliveryWorker(
                     log.error("Exception occurred while processing delivery", ex)
                     willDelay = true
                 }
-                if (willDelay) {
+                if (willDelay && !stopRequested.get()) {
                     delay(idleDelay)
                 }
             }
